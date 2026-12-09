@@ -47,6 +47,10 @@ ENV/
 # Temporary files
 *.tmp
 *.bak
+~$*
+
+# Local tools
+tools/
 
 # Secrets and Credentials
 *service-account*.json

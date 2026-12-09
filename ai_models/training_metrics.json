@@ -1,0 +1,90 @@
+{
+  "dataset_shape": [
+    2548,
+    12
+  ],
+  "target_column": "historical_avg_wait",
+  "feature_columns": [
+    "location_type",
+    "location_id",
+    "day_of_week",
+    "hour",
+    "avg_people_waiting",
+    "avg_staff_active",
+    "avg_service_time_min",
+    "avg_appointment_ratio",
+    "avg_no_show_rate",
+    "pct_peak_hour"
+  ],
+  "models_evaluated": [
+    "Linear Regression",
+    "Random Forest Regressor",
+    "Extra Trees Regressor",
+    "Gradient Boosting Regressor"
+  ],
+  "best_model": "Gradient Boosting Regressor",
+  "test_results": [
+    {
+      "Model": "Linear Regression",
+      "Train R\u00b2": 0.921,
+      "5-Fold CV R\u00b2": 0.9164,
+      "Test R\u00b2": 0.9141,
+      "Test MAE (mins)": 7.78,
+      "Test RMSE (mins)": 9.92
+    },
+    {
+      "Model": "Random Forest Regressor",
+      "Train R\u00b2": 0.9961,
+      "5-Fold CV R\u00b2": 0.97,
+      "Test R\u00b2": 0.9685,
+      "Test MAE (mins)": 4.22,
+      "Test RMSE (mins)": 6.01
+    },
+    {
+      "Model": "Extra Trees Regressor",
+      "Train R\u00b2": 0.9997,
+      "5-Fold CV R\u00b2": 0.97,
+      "Test R\u00b2": 0.9713,
+      "Test MAE (mins)": 4.04,
+      "Test RMSE (mins)": 5.73
+    },
+    {
+      "Model": "Gradient Boosting Regressor",
+      "Train R\u00b2": 0.9948,
+      "5-Fold CV R\u00b2": 0.9753,
+      "Test R\u00b2": 0.9753,
+      "Test MAE (mins)": 3.77,
+      "Test RMSE (mins)": 5.32
+    }
+  ],
+  "unseen_location_results": [
+    {
+      "Model": "Linear Regression",
+      "Unseen Loc R\u00b2": 0.9157,
+      "Unseen Loc MAE (mins)": 7.77,
+      "Unseen Loc RMSE (mins)": 9.98
+    },
+    {
+      "Model": "Random Forest Regressor",
+      "Unseen Loc R\u00b2": 0.9733,
+      "Unseen Loc MAE (mins)": 4.1,
+      "Unseen Loc RMSE (mins)": 5.61
+    },
+    {
+      "Model": "Extra Trees Regressor",
+      "Unseen Loc R\u00b2": 0.9738,
+      "Unseen Loc MAE (mins)": 4.08,
+      "Unseen Loc RMSE (mins)": 5.56
+    },
+    {
+      "Model": "Gradient Boosting Regressor",
+      "Unseen Loc R\u00b2": 0.978,
+      "Unseen Loc MAE (mins)": 3.72,
+      "Unseen Loc RMSE (mins)": 5.1
+    }
+  ],
+  "saved_model_paths": [
+    "c:\\Users\\HP\\Downloads\\queue\\ai_models\\wait_time_model_pipeline.joblib",
+    "c:\\Users\\HP\\Downloads\\queue\\quelorax-ai-service\\ai_models\\wait_time_model_pipeline.joblib"
+  ]
+}
