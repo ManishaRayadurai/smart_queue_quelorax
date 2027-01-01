@@ -1,7 +1,7 @@
 // Central API client for the Quelorax backend (Spring Boot, http://localhost:8080).
 // Uses the browser's built-in fetch, so no extra npm install is needed.
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+const BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? "" : "http://localhost:8080");
 const TOKEN_KEY = "quelorax_jwt";
 
 export function getToken() {

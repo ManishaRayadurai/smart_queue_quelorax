@@ -1,6 +1,6 @@
 import { isSameDay } from "./dates.js";
 
-const AI_BASE_URL = import.meta.env.VITE_AI_URL ?? import.meta.env.VITE_API_URL ?? "http://localhost:8084";
+const AI_BASE_URL = import.meta.env.VITE_AI_URL ?? import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? "" : "http://localhost:8084");
 
 // Async ML call to Python AI microservice trained on 5,000 MySQL records
 export async function predictWaitTimeAsync(departmentId, priority = "normal", queuePosition = 1) {
