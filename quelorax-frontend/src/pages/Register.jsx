@@ -148,7 +148,7 @@ export default function Register() {
             </>
           )}
 
-          <form onSubmit={submit} className="mt-4 space-y-4">
+          <form onSubmit={submit} autoComplete="off" className="mt-4 space-y-4">
             {step === 1 && (
               <>
                 <Field icon={User} label="Full name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
@@ -226,6 +226,7 @@ function Field({ label, type = "text", value, onChange, icon: Icon, center = fal
           <PasswordInput
             icon={Icon}
             required
+            autoComplete="new-password"
             placeholder={placeholder}
             value={value}
             onChange={(e) => onChange(e.target.value)}
@@ -246,6 +247,7 @@ function Field({ label, type = "text", value, onChange, icon: Icon, center = fal
         <input
           type={type}
           required
+          autoComplete="off"
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}

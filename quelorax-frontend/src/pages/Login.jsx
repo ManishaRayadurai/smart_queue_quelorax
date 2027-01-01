@@ -20,6 +20,10 @@ export default function Login() {
   const [resendCooldown, setResendCooldown] = useState(0);
 
   useEffect(() => {
+    setForm({ email: "", password: "", code: "" });
+  }, []);
+
+  useEffect(() => {
     if (resendCooldown <= 0) return;
     const id = setInterval(() => setResendCooldown((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(id);
@@ -107,11 +111,13 @@ export default function Login() {
             ))}
           </div>
 
-          <form onSubmit={submit} className="mt-6 space-y-4">
+          <form onSubmit={submit} autoComplete="off" className="mt-6 space-y-4">
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Email</label>
               <input
                 type="email"
+                name="login_email_no_autofill"
+                autoComplete="off"
                 required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -122,6 +128,8 @@ export default function Login() {
               <div>
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Password</label>
                 <PasswordInput
+                  name="login_password_no_autofill"
+                  autoComplete="new-password"
                   required
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -134,6 +142,7 @@ export default function Login() {
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">OTP Code</label>
                 <input
                   type="text"
+                  autoComplete="one-time-code"
                   required
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}

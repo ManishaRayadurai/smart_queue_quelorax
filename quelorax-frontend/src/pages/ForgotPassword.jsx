@@ -28,10 +28,11 @@ export default function ForgotPassword() {
         <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 shadow-xl">
           <h1 className="text-2xl font-bold">Reset your password</h1>
           <p className="mt-1 text-sm text-slate-500">Enter your email and we'll send a code.</p>
-          <form onSubmit={submit} className="mt-6 space-y-4">
+          <form onSubmit={submit} autoComplete="off" className="mt-6 space-y-4">
             <input
               type="email"
               required
+              autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
