@@ -1,25 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/auth/:path+", "destination": "https://auth-service-production-9973ac5c.up.railway.app/api/auth/:path+" },
-    { "source": "/api/users", "destination": "https://auth-service-production-9973ac5c.up.railway.app/api/users" },
-    { "source": "/api/users/:path+", "destination": "https://auth-service-production-9973ac5c.up.railway.app/api/users/:path+" },
-    { "source": "/api/org", "destination": "https://auth-service-production-9973ac5c.up.railway.app/api/org" },
-    { "source": "/api/org/:path+", "destination": "https://auth-service-production-9973ac5c.up.railway.app/api/org/:path+" },
-    { "source": "/api/settings", "destination": "https://auth-service-production-9973ac5c.up.railway.app/api/settings" },
-    { "source": "/api/settings/:path+", "destination": "https://auth-service-production-9973ac5c.up.railway.app/api/settings/:path+" },
-
-    { "source": "/api/departments", "destination": "https://queue-service-production-49d72c88.up.railway.app/api/departments" },
-    { "source": "/api/departments/:path+", "destination": "https://queue-service-production-49d72c88.up.railway.app/api/departments/:path+" },
-    { "source": "/api/tokens", "destination": "https://queue-service-production-49d72c88.up.railway.app/api/tokens" },
-    { "source": "/api/tokens/:path+", "destination": "https://queue-service-production-49d72c88.up.railway.app/api/tokens/:path+" },
-    { "source": "/api/documents", "destination": "https://queue-service-production-49d72c88.up.railway.app/api/documents" },
-    { "source": "/api/documents/:path+", "destination": "https://queue-service-production-49d72c88.up.railway.app/api/documents/:path+" },
-
-    { "source": "/api/notifications", "destination": "https://notification-service-production-119c38d3.up.railway.app/api/notifications" },
-    { "source": "/api/notifications/:path+", "destination": "https://notification-service-production-119c38d3.up.railway.app/api/notifications/:path+" },
-
-    { "source": "/api/ai/:path+", "destination": "https://quelorax-ai-service-production.up.railway.app/api/ai/:path+" },
-
+    { "source": "/api/(.*)", "destination": "/api/proxy?__path=$1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
