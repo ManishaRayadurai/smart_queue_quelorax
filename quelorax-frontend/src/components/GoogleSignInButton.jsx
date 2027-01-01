@@ -1,55 +1,53 @@
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "../contexts/ThemeContext.jsx";
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 /**
- * A fully custom-styled "Continue with Google" button (matches the app's
- * own pill/dark theme) that triggers Google's real, official OAuth flow
- * underneath — same technique apps like Zomato use.
- *
- * The button is ALWAYS visible, even before VITE_GOOGLE_CLIENT_ID is set,
- * so the UI looks finished while the backend is still being built. Until
- * a real Client ID is added, clicking it just surfaces a friendly notice
- * via onError instead of opening Google's popup.
- *
- * How it works once configured: Google's real button is rendered into a
- * 1x1 invisible box, then a click on our pretty button is forwarded to it.
- * The popup that opens is Google's genuine consent screen; nothing fake.
- *
- * Props:
- *  - onCredential(credential): raw Google ID token (JWT) once the person
- *    picks an account. AuthContext.loginWithGoogle sends this to
- *    POST /api/auth/google, which verifies it server-side before trusting it.
- *  - onError(message)
- *  - label: button text, e.g. "Continue with Google" | "Sign in with Google"
+ * Renders Google's official Identity Services button directly once loaded so
+ * clicks go straight to Google's OAuth popup without hidden-overlay click issues.
+ * Falls back to a clickable placeholder if VITE_GOOGLE_CLIENT_ID is missing or
+ * the Google script is blocked/still loading.
  */
 export default function GoogleSignInButton({ onCredential, onError, label = "Continue with Google" }) {
-  const hiddenBtnRef = useRef(null);
+  const { theme } = useTheme() || { theme: "light" };
+  const containerRef = useRef(null);
+  const googleBtnRef = useRef(null);
+  const onCredentialRef = useRef(onCredential);
+  const onErrorRef = useRef(onError);
   const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  onCredentialRef.current = onCredential;
+  onErrorRef.current = onError;
 
   useEffect(() => {
-    if (!CLIENT_ID) return; // not configured yet — button stays visible but inert
+    if (!CLIENT_ID) return;
 
     let cancelled = false;
 
     const setup = () => {
-      if (cancelled || !window.google?.accounts?.id || !hiddenBtnRef.current) return;
+      if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return;
       window.google.accounts.id.initialize({
         client_id: CLIENT_ID,
         callback: (response) => {
-          if (response?.credential) onCredential?.(response.credential);
-          else onError?.("Google sign-in did not return a credential");
+          if (response?.credential) onCredentialRef.current?.(response.credential);
+          else onErrorRef.current?.("Google sign-in did not return a credential");
         },
       });
-      // Rendered at a real (non-zero) size so Google will actually show its
-      // popup when clicked, then visually hidden and stacked under our button.
-      window.google.accounts.id.renderButton(hiddenBtnRef.current, {
+      const width = Math.max(240, Math.min(380, containerRef.current?.offsetWidth || 360));
+      googleBtnRef.current.innerHTML = "";
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
         type: "standard",
-        theme: "outline",
+        shape: "pill",
+        theme: theme === "dark" ? "filled_black" : "outline",
         size: "large",
-        width: 400,
+        text: label.toLowerCase().includes("up") ? "signup_with" : "signin_with",
+        logo_alignment: "center",
+        width,
       });
       setReady(true);
+      setLoadFailed(false);
     };
 
     if (window.google?.accounts?.id) {
@@ -61,52 +59,52 @@ export default function GoogleSignInButton({ onCredential, onError, label = "Con
           setup();
         }
       }, 100);
-      setTimeout(() => clearInterval(interval), 10000);
-      return () => clearInterval(interval);
+      const timeout = setTimeout(() => {
+        clearInterval(interval);
+        if (!cancelled && !window.google?.accounts?.id) {
+          setLoadFailed(true);
+        }
+      }, 6000);
+      return () => {
+        cancelled = true;
+        clearInterval(interval);
+        clearTimeout(timeout);
+      };
     }
 
     return () => {
       cancelled = true;
     };
-  }, [onCredential, onError]);
+  }, [theme, label]);
 
-  const handleClick = () => {
+  const handleFallbackClick = () => {
     if (!CLIENT_ID) {
-      onError?.("Google sign-in isn't connected yet — add VITE_GOOGLE_CLIENT_ID to .env to enable it.");
+      onErrorRef.current?.("Google sign-in isn't connected yet — add VITE_GOOGLE_CLIENT_ID to .env to enable it.");
       return;
     }
-    if (!ready) {
-      onError?.("Google Sign-In is still loading or blocked by your browser — refresh the page and try again.");
+    if (loadFailed) {
+      onErrorRef.current?.("Google Sign-In script was blocked or failed to load. Check ad/tracker blockers or internet connection and refresh.");
       return;
     }
-    const roleBtn = hiddenBtnRef.current?.querySelector("div[role='button']");
-    if (roleBtn) {
-      roleBtn.click();
-    } else {
-      window.google?.accounts?.id?.prompt();
-    }
+    onErrorRef.current?.("Google Sign-In is still loading — please wait a moment and try again.");
   };
 
   return (
-    <div className="relative overflow-hidden rounded-full">
-      {/* Real Google button overlay — receives direct hardware clicks when ready */}
+    <div ref={containerRef} className="w-full flex flex-col items-center">
       <div
-        ref={hiddenBtnRef}
-        className={`absolute inset-0 opacity-0 overflow-hidden flex items-center justify-center ${
-          ready ? "z-10 cursor-pointer" : "pointer-events-none"
-        }`}
-        aria-hidden="true"
+        ref={googleBtnRef}
+        className={ready ? "w-full flex justify-center min-h-[44px]" : "hidden"}
       />
-      <button
-        type="button"
-        onClick={handleClick}
-        className={`w-full inline-flex items-center justify-center gap-2.5 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition ${
-          ready ? "pointer-events-none" : ""
-        }`}
-      >
-        <GoogleLogo />
-        {label}
-      </button>
+      {!ready && (
+        <button
+          type="button"
+          onClick={handleFallbackClick}
+          className="w-full inline-flex items-center justify-center gap-2.5 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition"
+        >
+          <GoogleLogo />
+          {label}
+        </button>
+      )}
     </div>
   );
 }
