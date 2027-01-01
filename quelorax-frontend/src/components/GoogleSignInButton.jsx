@@ -47,7 +47,7 @@ export default function GoogleSignInButton({ onCredential, onError, label = "Con
         type: "standard",
         theme: "outline",
         size: "large",
-        width: 300,
+        width: 400,
       });
       setReady(true);
     };
@@ -75,24 +75,34 @@ export default function GoogleSignInButton({ onCredential, onError, label = "Con
       onError?.("Google sign-in isn't connected yet — add VITE_GOOGLE_CLIENT_ID to .env to enable it.");
       return;
     }
-    if (!ready) return;
-    // Forward the click to Google's real (hidden) button so its native
-    // popup opens — our visible button is just the styling layer.
-    hiddenBtnRef.current?.querySelector("div[role='button']")?.click();
+    if (!ready) {
+      onError?.("Google Sign-In is still loading or blocked by your browser — refresh the page and try again.");
+      return;
+    }
+    const roleBtn = hiddenBtnRef.current?.querySelector("div[role='button']");
+    if (roleBtn) {
+      roleBtn.click();
+    } else {
+      window.google?.accounts?.id?.prompt();
+    }
   };
 
   return (
-    <div className="relative">
-      {/* Hidden real Google button — kept in the DOM and functional once configured */}
+    <div className="relative overflow-hidden rounded-full">
+      {/* Real Google button overlay — receives direct hardware clicks when ready */}
       <div
         ref={hiddenBtnRef}
-        className="absolute inset-0 opacity-0 overflow-hidden pointer-events-none"
+        className={`absolute inset-0 opacity-0 overflow-hidden flex items-center justify-center ${
+          ready ? "z-10 cursor-pointer" : "pointer-events-none"
+        }`}
         aria-hidden="true"
       />
       <button
         type="button"
         onClick={handleClick}
-        className="w-full inline-flex items-center justify-center gap-2.5 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition"
+        className={`w-full inline-flex items-center justify-center gap-2.5 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition ${
+          ready ? "pointer-events-none" : ""
+        }`}
       >
         <GoogleLogo />
         {label}
