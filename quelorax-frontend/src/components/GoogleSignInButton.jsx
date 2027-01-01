@@ -1,16 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { useTheme } from "../contexts/ThemeContext.jsx";
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 /**
- * Renders Google's official Identity Services button directly once loaded so
- * clicks go straight to Google's OAuth popup without hidden-overlay click issues.
- * Falls back to a clickable placeholder if VITE_GOOGLE_CLIENT_ID is missing or
- * the Google script is blocked/still loading.
+ * Keeps our custom pill/dark-mode Google button UI visible while placing
+ * Google's real Identity Services button as a near-invisible (opacity 0.001)
+ * click target directly on top so clicks open Google's popup reliably.
  */
 export default function GoogleSignInButton({ onCredential, onError, label = "Continue with Google" }) {
-  const { theme } = useTheme() || { theme: "light" };
   const containerRef = useRef(null);
   const googleBtnRef = useRef(null);
   const onCredentialRef = useRef(onCredential);
@@ -35,15 +32,13 @@ export default function GoogleSignInButton({ onCredential, onError, label = "Con
           else onErrorRef.current?.("Google sign-in did not return a credential");
         },
       });
-      const width = Math.max(240, Math.min(380, containerRef.current?.offsetWidth || 360));
+      const width = Math.max(260, Math.min(400, containerRef.current?.offsetWidth || 380));
       googleBtnRef.current.innerHTML = "";
       window.google.accounts.id.renderButton(googleBtnRef.current, {
         type: "standard",
         shape: "pill",
-        theme: theme === "dark" ? "filled_black" : "outline",
+        theme: "outline",
         size: "large",
-        text: label.toLowerCase().includes("up") ? "signup_with" : "signin_with",
-        logo_alignment: "center",
         width,
       });
       setReady(true);
@@ -75,7 +70,7 @@ export default function GoogleSignInButton({ onCredential, onError, label = "Con
     return () => {
       cancelled = true;
     };
-  }, [theme, label]);
+  }, []);
 
   const handleFallbackClick = () => {
     if (!CLIENT_ID) {
@@ -90,21 +85,28 @@ export default function GoogleSignInButton({ onCredential, onError, label = "Con
   };
 
   return (
-    <div ref={containerRef} className="w-full flex flex-col items-center">
+    <div ref={containerRef} className="group relative w-full overflow-hidden rounded-full">
+      {/* Real Google button overlay (non-zero opacity so browsers allow iframe clicks cleanly) */}
       <div
         ref={googleBtnRef}
-        className={ready ? "w-full flex justify-center min-h-[44px]" : "hidden"}
+        style={{ opacity: 0.001 }}
+        className={
+          ready
+            ? "absolute inset-0 z-10 flex items-center justify-center cursor-pointer scale-y-125"
+            : "hidden"
+        }
+        aria-hidden="true"
       />
-      {!ready && (
-        <button
-          type="button"
-          onClick={handleFallbackClick}
-          className="w-full inline-flex items-center justify-center gap-2.5 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition"
-        >
-          <GoogleLogo />
-          {label}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={handleFallbackClick}
+        className={`w-full inline-flex items-center justify-center gap-2.5 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm group-hover:shadow-md group-hover:border-slate-300 dark:group-hover:border-slate-600 transition ${
+          ready ? "pointer-events-none" : ""
+        }`}
+      >
+        <GoogleLogo />
+        {label}
+      </button>
     </div>
   );
 }
