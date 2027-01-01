@@ -61,10 +61,11 @@ class BookingGuideRequest(BaseModel):
 
 def get_db_connection():
     return mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password="Manisha@507",
-        database="quelorax_queue",
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        user=os.getenv("DB_USERNAME", "root"),
+        password=os.getenv("DB_PASSWORD", ""),
+        database=os.getenv("DB_NAME", "quelorax_queue"),
         connect_timeout=3
     )
 
@@ -305,4 +306,4 @@ def booking_guide(req: BookingGuideRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8084)
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8084")))

@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -13,6 +13,7 @@ spring:
         cors-configurations:
           '[/**]':
             allowedOrigins:
+              - "${FRONTEND_URL:http://localhost:5173}"
               - "http://localhost:5173"
               - "http://127.0.0.1:5173"
             allowedMethods:
@@ -70,6 +71,12 @@ spring:
           uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8083}
           predicates:
             - Path=/api/notifications/**
+
+        # --- quelorax-ai-service (8084): wait time, crowd forecast, NLP booking guide ---
+        - id: ai-service
+          uri: ${AI_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/ai/**
 
         # NOTE: "/api/internal/**" has NO route — it is intentionally
         # unreachable through the gateway. Only other backend services can

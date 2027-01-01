@@ -1,3 +1,4 @@
+import os
 import mysql.connector
 import random
 from datetime import datetime, timedelta
@@ -5,10 +6,11 @@ from datetime import datetime, timedelta
 def seed_dataset():
     print("Connecting to MySQL quelorax_queue...")
     conn = mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password="Manisha@507",
-        database="quelorax_queue"
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        user=os.getenv("DB_USERNAME", "root"),
+        password=os.getenv("DB_PASSWORD", ""),
+        database=os.getenv("DB_NAME", "quelorax_queue")
     )
     cursor = conn.cursor(dictionary=True)
 
