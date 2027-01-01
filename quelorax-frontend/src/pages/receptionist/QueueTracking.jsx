@@ -4,7 +4,7 @@ import { tokensApi } from "../../api/tokens.js";
 import { predictWaitTime, crowdDensity } from "../../utils/aiPredictions.js";
 import { useNotifications } from "../../contexts/NotificationContext.jsx";
 import { speak } from "../../utils/voice.js";
-import { PhoneCall, CheckCircle2, SkipForward, RotateCcw, AlertCircle, Users, Building2, Clock, Hourglass, ArrowUpToLine, UserCheck, XCircle, QrCode, Volume2 } from "lucide-react";
+import { PhoneCall, CheckCircle2, SkipForward, RotateCcw, AlertCircle, AlertTriangle, Users, Building2, Clock, Hourglass, ArrowUpToLine, UserCheck, XCircle, QrCode, Volume2 } from "lucide-react";
 import QrScannerModal from "../../components/QrScannerModal.jsx";
 
 const PRIORITY_OPTIONS = [
@@ -113,19 +113,20 @@ export default function ReceptionQueueTracking() {
   }, [activeDept, refresh]);
 
   // Live "N waiting" badge on every department tab, not just the active one.
+  const loadCounts = useCallback(async () => {
+    if (!departments.length) return;
+    const pairs = await Promise.all(
+      departments.map((d) => tokensApi.getWaiting(d.id).then((w) => [d.id, w.length]).catch(() => [d.id, 0]))
+    );
+    setWaitingCounts(Object.fromEntries(pairs));
+  }, [departments]);
+
   useEffect(() => {
     if (!departments.length) return;
-    let cancelled = false;
-    const loadCounts = async () => {
-      const pairs = await Promise.all(
-        departments.map((d) => tokensApi.getWaiting(d.id).then((w) => [d.id, w.length]).catch(() => [d.id, 0]))
-      );
-      if (!cancelled) setWaitingCounts(Object.fromEntries(pairs));
-    };
-    loadCounts();
+    Promise.resolve().then(loadCounts);
     const id = setInterval(loadCounts, 8000);
-    return () => { cancelled = true; clearInterval(id); };
-  }, [departments]);
+    return () => clearInterval(id);
+  }, [departments, loadCounts]);
 
   const current = allTokens.find((t) => t.status === "serving");
   const lastResolved = allTokens
@@ -210,14 +211,24 @@ export default function ReceptionQueueTracking() {
   };
 
   const [cancelTargetToken, setCancelTargetToken] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const handleConfirmCancel = async () => {
-    if (!cancelTargetToken) return;
+    if (!cancelTargetToken || cancelling) return;
     const t = cancelTargetToken;
-    setCancelTargetToken(null);
-    await tokensApi.cancel(t.id);
-    notify(t, "Booking cancelled", `Token ${t.code} was cancelled.`);
-    refresh();
+    setCancelling(true);
+    setErr("");
+    try {
+      await tokensApi.cancel(t.id);
+      setCancelTargetToken(null);
+      notify(t, "Booking cancelled", `Token ${t.code} was cancelled.`);
+      await Promise.all([refresh(), loadCounts()]);
+    } catch (e) {
+      setCancelTargetToken(null);
+      setErr(e?.message || "Failed to cancel token.");
+    } finally {
+      setCancelling(false);
+    }
   };
 
   if (loadingDepts) {
@@ -377,6 +388,7 @@ export default function ReceptionQueueTracking() {
                       {DELAY_OPTIONS.map((o) => <option key={o.minutes} value={o.minutes}>{o.label}</option>)}
                     </select>
                     <button
+                      type="button"
                       onClick={() => setCancelTargetToken(t)}
                       title="Cancel this visitor's booking"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-400 text-rose-600"
@@ -416,6 +428,7 @@ export default function ReceptionQueueTracking() {
                       <ArrowUpToLine size={13} /> Check in now
                     </button>
                     <button
+                      type="button"
                       onClick={() => setCancelTargetToken(t)}
                       title="Cancel this visitor's booking"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-400 text-rose-600"
@@ -455,6 +468,7 @@ export default function ReceptionQueueTracking() {
                       <UserCheck size={13} /> Check in now
                     </button>
                     <button
+                      type="button"
                       onClick={() => setCancelTargetToken(t)}
                       title="They're not coming — cancel this booking"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-400 text-rose-600"
@@ -487,17 +501,19 @@ export default function ReceptionQueueTracking() {
             <div className="flex gap-3 pt-2">
               <button
                 type="button"
+                disabled={cancelling}
                 onClick={() => setCancelTargetToken(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50"
               >
                 Keep Booking
               </button>
               <button
                 type="button"
+                disabled={cancelling}
                 onClick={handleConfirmCancel}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs shadow transition"
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs shadow transition disabled:opacity-50"
               >
-                Yes, Cancel
+                {cancelling ? "Cancelling…" : "Yes, Cancel"}
               </button>
             </div>
           </div>

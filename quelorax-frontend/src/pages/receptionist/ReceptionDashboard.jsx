@@ -104,6 +104,7 @@ export default function ReceptionDashboard() {
                   <span className="text-xs px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-800 capitalize">{t.status}</span>
                   {cancellable && (
                     <button
+                      type="button"
                       onClick={() => setCancelTargetToken(t)}
                       title="Cancel this visitor's booking"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-400 text-rose-600"

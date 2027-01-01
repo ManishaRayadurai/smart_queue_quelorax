@@ -5,8 +5,8 @@ import { useNotifications } from "../../contexts/NotificationContext.jsx";
 import { departmentsApi } from "../../api/departments.js";
 import { tokensApi } from "../../api/tokens.js";
 import { speak, listen } from "../../utils/voice.js";
-import { predictWaitTime, crowdDensity } from "../../utils/aiPredictions.js";
-import { Ticket, Building2, MessageSquare, AlertTriangle, Mic, Volume2, Sparkles, Clock, CalendarDays, Accessibility, XCircle, QrCode } from "lucide-react";
+import { predictWaitTime, crowdDensity, askBookingGuideAsync } from "../../utils/aiPredictions.js";
+import { Ticket, Building2, MessageSquare, AlertTriangle, Mic, Volume2, Sparkles, Clock, CalendarDays, Accessibility, XCircle, QrCode, Send } from "lucide-react";
 import { buildSlots, buildDateOptions, formatSlot, formatSlotDateTime, isSlotInPast } from "../../utils/slots.js";
 import TokenTicketModal from "../../components/TokenTicketModal.jsx";
 
@@ -439,113 +439,174 @@ export default function BookToken() {
           </button>
         </form>
 
-        <BookingVoiceHelper departments={departments} onPickDepartment={(id) => { setDeptId(id); setDeptQuery(""); setErr(""); }} />
+        <BookingVoiceHelper
+          departments={departments}
+          onPickDepartment={(id) => { setDeptId(id); setDeptQuery(""); setErr(""); }}
+          onPickSenior={(flag) => setIsSenior(flag)}
+          onSuggestPurpose={(text) => setPurpose((prev) => prev || text)}
+        />
       </div>
     </div>
   );
 }
 
-function BookingVoiceHelper({ departments, onPickDepartment }) {
+function BookingVoiceHelper({ departments, onPickDepartment, onPickSenior, onSuggestPurpose }) {
   const [listening, setListening] = useState(false);
+  const [thinking, setThinking] = useState(false);
+  const [typedQuery, setTypedQuery] = useState("");
   const [reply, setReply] = useState("");
+  const [meta, setMeta] = useState(null);
   const [userSpeech, setUserSpeech] = useState("");
 
-  const handleTranscript = (text) => {
-    setUserSpeech(text);
+  const fallbackMatch = (text) => {
     const lower = text.toLowerCase();
-    
-    // 1. Check for explicit department name
     const match = departments.find(
       (d) => lower.includes(d.name.toLowerCase()) || (d.code && lower.includes(d.code.toLowerCase()))
     );
-
-    let answer;
     if (match) {
       onPickDepartment(match.id);
-      answer = `I have selected ${match.name} for you. Please add any notes or click Confirm Booking below.`;
-    } 
-    // 2. Financial / Money / Account / Payment intent ➔ Account Services (ACC)
-    else if (/money|cash|deposit|bank|account|payment|fee|balance|savings|pay|withdraw|billing/.test(lower)) {
+      return `I have selected ${match.name} for you. Please add any notes or click Confirm Booking below.`;
+    }
+    if (/money|cash|deposit|bank|account|payment|fee|balance|savings|pay|withdraw|billing/.test(lower)) {
       const accDept = departments.find((d) => d.code === "ACC" || d.name.toLowerCase().includes("account"));
       if (accDept) {
         onPickDepartment(accDept.id);
-        answer = `For money deposits, payments, or banking queries, I have selected ${accDept.name} for you.`;
-      } else {
-        answer = "For financial services or payments, please select Account Services.";
+        return `For money deposits, payments, or banking queries, I have selected ${accDept.name} for you.`;
       }
+      return "For financial services or payments, please select Account Services.";
     }
-    // 3. Document / Verification / Certificate / ID / Proof intent ➔ Document Verification (DOC)
-    else if (/document|verification|verify|certificate|proof|passport|id|paper|check|degree|marksheet/.test(lower)) {
+    if (/document|verification|verify|certificate|proof|passport|id|paper|check|degree|marksheet/.test(lower)) {
       const docDept = departments.find((d) => d.code === "DOC" || d.name.toLowerCase().includes("document"));
       if (docDept) {
         onPickDepartment(docDept.id);
-        answer = `For certificate checks or document verification, I have selected ${docDept.name} for you.`;
-      } else {
-        answer = "For document checks or verification, please select Document Verification.";
+        return `For certificate checks or document verification, I have selected ${docDept.name} for you.`;
       }
+      return "For document checks or verification, please select Document Verification.";
     }
-    // 4. General / Health / Questions / Info / Enquiry ➔ General Enquiry (GEN)
-    else if (/general|enquiry|question|help|info|fever|health|doctor|reception|counter|new|where|first/.test(lower)) {
+    if (/general|enquiry|question|help|info|fever|health|doctor|reception|counter|new|where|first/.test(lower)) {
       const genDept = departments.find((d) => d.code === "GEN" || d.name.toLowerCase().includes("general"));
       if (genDept) {
         onPickDepartment(genDept.id);
-        answer = `For general inquiries or help, I have selected ${genDept.name} for you.`;
-      } else {
-        answer = "For general inquiries or assistance, please select General Enquiry.";
+        return `For general inquiries or help, I have selected ${genDept.name} for you.`;
       }
+      return "For general inquiries or assistance, please select General Enquiry.";
     }
-    // 5. Fallback guide
-    else {
-      answer = `I heard "${text}". Tell me why you're here (for example: "I want to deposit money" or "Verify my documents") and I will select the right department for you!`;
-    }
+    return `I heard "${text}". Tell me why you're here (for example: "I want to pay fees" or "Verify my certificates") and I will select the right department for you!`;
+  };
 
-    setReply(answer);
-    speak(answer);
+  const handleTranscript = async (text) => {
+    const cleaned = (text || "").trim();
+    if (!cleaned) return;
+    setUserSpeech(cleaned);
+    setThinking(true);
+    setMeta(null);
+
+    try {
+      const aiResult = await askBookingGuideAsync(cleaned, departments);
+      let answer;
+      if (aiResult && aiResult.answer) {
+        answer = aiResult.answer;
+        setMeta(aiResult);
+        if (aiResult.matched && aiResult.departmentId) {
+          onPickDepartment(aiResult.departmentId);
+          onSuggestPurpose?.(cleaned);
+        }
+        if (aiResult.suggestSenior) {
+          onPickSenior?.(true);
+        }
+      } else {
+        answer = fallbackMatch(cleaned);
+      }
+      setReply(answer);
+      speak(answer);
+    } finally {
+      setThinking(false);
+    }
+  };
+
+  const handleTextSubmit = async (e) => {
+    e.preventDefault();
+    if (!typedQuery.trim() || thinking) return;
+    const q = typedQuery;
+    setTypedQuery("");
+    await handleTranscript(q);
   };
 
   const start = () => {
     setListening(true);
     setReply("");
+    setMeta(null);
     setUserSpeech("");
     listen({
       onResult: handleTranscript,
       onEnd: () => setListening(false),
       onError: () => {
         setListening(false);
-        setReply("Microphone access is not supported or denied in this browser.");
+        setReply("Microphone access is not supported or denied — you can type your question below instead.");
       },
     });
   };
 
   return (
     <div className="rounded-2xl border border-sky-200 dark:border-sky-800/60 bg-gradient-to-br from-indigo-50/50 via-white to-sky-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 p-5 h-fit sticky top-20 shadow-sm space-y-3">
-      <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-        <Sparkles size={16} className="text-sky-500" /> Smart AI Booking Guide
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+          <Sparkles size={16} className="text-sky-500" /> Smart AI Booking Guide
+        </div>
+        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+          ML NLP
+        </span>
       </div>
       <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-        Unsure which department to pick? Tap the mic and tell me why you're visiting (e.g. <em>"I want to deposit cash"</em> or <em>"Verify my certificates"</em>)!
+        Speak or type why you're visiting (e.g. <em>"I need to pay tuition fees"</em>, <em>"Verify my degree certificates"</em>, or <em>"Which counter has the shortest wait?"</em>).
       </p>
 
       <button
         type="button"
         onClick={start}
-        className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-white font-semibold text-sm shadow-md transition ${
+        disabled={thinking}
+        className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-white font-semibold text-sm shadow-md transition ${
           listening ? "bg-rose-500 animate-pulse ring-4 ring-rose-300" : "bg-gradient-to-r from-indigo-600 to-sky-500 hover:shadow-lg"
-        }`}
+        } disabled:opacity-60`}
       >
-        <Mic size={18} /> {listening ? "Listening… Speak now" : "Tap to Speak"}
+        <Mic size={17} /> {listening ? "Listening… Speak now" : thinking ? "Analyzing…" : "Tap to Speak"}
       </button>
+
+      <form onSubmit={handleTextSubmit} className="flex gap-1.5">
+        <input
+          type="text"
+          value={typedQuery}
+          onChange={(e) => setTypedQuery(e.target.value)}
+          placeholder="Or type your question…"
+          className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 ring-sky-400"
+        />
+        <button
+          type="submit"
+          disabled={thinking || !typedQuery.trim()}
+          title="Ask AI guide"
+          className="px-3 py-2 rounded-xl bg-sky-600 text-white hover:bg-sky-700 transition disabled:opacity-50"
+        >
+          <Send size={14} />
+        </button>
+      </form>
 
       {userSpeech && (
         <div className="text-xs text-slate-500 dark:text-slate-400 italic">
-          🎤 You said: "{userSpeech}"
+          You asked: "{userSpeech}"
         </div>
       )}
 
       {reply && (
-        <div className="text-left p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800/60 text-xs space-y-1 animate-fade-in">
-          <div className="flex items-center gap-1.5 text-sky-700 dark:text-sky-300 font-bold">
-            <Volume2 size={14} /> AI Assistant Answer
+        <div className="text-left p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800/60 text-xs space-y-1.5 animate-fade-in">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-sky-700 dark:text-sky-300 font-bold">
+              <Volume2 size={14} /> AI Assistant Answer
+            </div>
+            {meta?.matched && (
+              <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                {Math.round((meta.confidence || 0) * 100)}% match
+              </span>
+            )}
           </div>
           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{reply}</p>
         </div>

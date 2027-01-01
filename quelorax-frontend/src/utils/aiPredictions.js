@@ -29,6 +29,30 @@ export async function fetchCrowdForecastAsync() {
   }
 }
 
+// Async Scikit-learn NLP booking guide call (returns null if AI service offline)
+export async function askBookingGuideAsync(query, departments = []) {
+  try {
+    const res = await fetch(`${AI_BASE_URL}/api/ai/booking-guide`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query,
+        departments: (departments || []).map((d) => ({
+          id: d.id,
+          name: d.name,
+          code: d.code,
+          avg_service_time: d.avgServiceTime,
+          counter: d.counter,
+        })),
+      }),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 // Synchronous ML-aligned prediction
 export function predictWaitTime(avgServiceTime, position, priority = "normal") {
   const base = avgServiceTime ?? 8;

@@ -76,14 +76,15 @@ public class EmailOtpService {
                                 
                                 <!-- Body Content -->
                                 <tr>
-                                    <td style="padding: 32px 28px; text-align: cen                                        <p style="color: #475569; font-size: 15px; margin: 0; line-height: 1.5;">
-                                            Hello! Please use the verification code below to complete your <strong style="color:#1e293b;">%s</strong>:
+                                    <td style="padding: 32px 28px; text-align: center;">
+                                        <p style="color: #475569; font-size: 15px; margin: 0; line-height: 1.5;">
+                                            Hello! Please use the verification code below to complete your <strong style="color:#1e293b;">{{PURPOSE}}</strong>:
                                         </p>
                                         
                                         <!-- OTP Box -->
                                         <div style="margin: 28px 0; background-color: #f1f5f9; border: 2px dashed #4f46e5; border-radius: 16px; padding: 20px; text-align: center;">
                                             <span style="font-family: 'Courier New', Courier, monospace; font-size: 38px; font-weight: 800; color: #4f46e5; letter-spacing: 8px; display: inline-block;">
-                                                %s
+                                                {{OTP}}
                                             </span>
                                         </div>
                                         
@@ -118,7 +119,7 @@ public class EmailOtpService {
                 </table>
             </body>
             </html>
-            """.formatted(purposeLabel, otp);
+            """.replace("{{PURPOSE}}", purposeLabel).replace("{{OTP}}", otp);
 
             helper.setText(htmlContent, true);
             mailSender.send(mimeMessage);

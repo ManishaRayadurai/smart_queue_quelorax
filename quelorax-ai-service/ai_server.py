@@ -6,7 +6,8 @@ import mysql.connector
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import Optional
+from typing import Any, Dict, List, Optional
+from booking_nlp import BookingNlpEngine
 
 app = FastAPI(title="Quelorax AI Microservice", version="1.0")
 
@@ -26,6 +27,8 @@ CROWD_MODEL_PATH = os.path.join(MODELS_DIR, "crowd_forecast_model.joblib")
 wait_pipeline = None
 legacy_wait_model = None
 crowd_model = None
+nlp_engine = BookingNlpEngine()
+print("Initialized Scikit-learn NLP Booking Guide engine successfully.")
 
 try:
     if os.path.exists(WAIT_PIPELINE_PATH):
@@ -51,6 +54,10 @@ class PredictRequest(BaseModel):
     locationId: Optional[str] = None
     activeStaff: Optional[float] = None
     avgServiceTime: Optional[float] = None
+
+class BookingGuideRequest(BaseModel):
+    query: str
+    departments: Optional[List[Dict[str, Any]]] = None
 
 def get_db_connection():
     return mysql.connector.connect(
@@ -96,6 +103,7 @@ def health():
         "service": "quelorax-ai-service",
         "modelsLoaded": wait_pipeline is not None or legacy_wait_model is not None,
         "activeModel": "GradientBoostingPipeline" if wait_pipeline else ("LegacyModel" if legacy_wait_model else "None"),
+        "nlpModel": "Scikit-learn TF-IDF + LogisticRegression",
         "models": {
             "wait_pipeline": WAIT_PIPELINE_PATH if os.path.exists(WAIT_PIPELINE_PATH) else "not_found",
             "legacy_wait_model": LEGACY_WAIT_MODEL_PATH if os.path.exists(LEGACY_WAIT_MODEL_PATH) else "not_found",
@@ -265,6 +273,35 @@ def crowd_forecast():
         return forecasts
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/ai/booking-guide")
+def booking_guide(req: BookingGuideRequest):
+    departments: List[Dict[str, Any]] = []
+    waiting_counts: Dict[int, int] = {}
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        cur.execute("SELECT id, name, code, avg_service_time, counter FROM departments WHERE active = 1 OR active IS NULL;")
+        departments = cur.fetchall()
+        for d in departments:
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM queue_tokens WHERE department_id = %s AND LOWER(status) IN ('waiting', 'pending', 'delayed');",
+                (d["id"],),
+            )
+            row = cur.fetchone()
+            waiting_counts[int(d["id"])] = int(row["cnt"]) if row else 0
+        conn.close()
+    except Exception as db_err:
+        print(f"Warning: Booking guide DB lookup skipped/failed ({db_err}). Using request payload fallback.")
+
+    if not departments and req.departments:
+        departments = req.departments
+
+    def estimate_wait(dept_id: int, priority: str, queue_position: int) -> Dict[str, Any]:
+        return predict_wait_time(PredictRequest(departmentId=dept_id, priority=priority, queuePosition=queue_position))
+
+    return nlp_engine.analyze(req.query, departments, estimate_wait, waiting_counts)
 
 if __name__ == "__main__":
     import uvicorn

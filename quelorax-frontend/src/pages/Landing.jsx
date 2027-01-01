@@ -4,6 +4,7 @@ import { ArrowRight, Zap, Users, Bell, BarChart3, ShieldCheck, Sparkles, Quote, 
 import { useEffect, useState } from "react";
 import { departmentsApi } from "../api/departments.js";
 import { tokensApi } from "../api/tokens.js";
+import { isSameDay } from "../utils/dates.js";
 
 const features = [
   { icon: Zap, title: "Smart Token System", desc: "Auto-generated tokens with real-time queue positioning for any department." },
@@ -73,10 +74,19 @@ export default function Landing() {
           setNowServing("—");
         }
 
-        const completed = toks.filter((t) => t.status === "completed" && t.calledAt && t.createdAt);
-        if (completed.length > 0) {
-          const avgMs = completed.reduce((acc, t) => acc + (t.calledAt - t.createdAt), 0) / completed.length;
+        const MAX_WAIT_MS = 8 * 60 * 60 * 1000;
+        const nowMs = Date.now();
+        const completedWaits = toks
+          .filter((t) => t.status === "completed" && t.calledAt && isSameDay(t.calledAt, nowMs))
+          .map((t) => t.calledAt - (t.checkedInAt || t.slotTime || t.createdAt))
+          .filter((ms) => ms >= 0 && ms <= MAX_WAIT_MS);
+
+        if (completedWaits.length > 0) {
+          const avgMs = completedWaits.reduce((acc, ms) => acc + ms, 0) / completedWaits.length;
           setAvgWait(`${Math.max(1, Math.round(avgMs / 60000))}m`);
+        } else if (depts.length > 0) {
+          const deptAvg = depts.reduce((acc, d) => acc + (Number(d.avgServiceTime) || 5), 0) / depts.length;
+          setAvgWait(`${Math.max(1, Math.round(deptAvg))}m`);
         } else {
           setAvgWait("5m");
         }

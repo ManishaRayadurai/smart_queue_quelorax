@@ -64,6 +64,7 @@ public class SmsOtpService {
             log.info("SMS sent to {}", toPhone);
         } catch (Exception e) {
             log.error("Failed to send SMS to {}: {}", toPhone, e.getMessage());
+            throw new RuntimeException("Failed to send SMS: " + e.getMessage(), e);
         }
     }
 

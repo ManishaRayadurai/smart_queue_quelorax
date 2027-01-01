@@ -6,7 +6,7 @@ import json
 # Add directory to sys.path
 sys.path.insert(0, os.path.dirname(__file__))
 
-from ai_server import app, wait_pipeline, PredictRequest, predict_wait_time, health, crowd_forecast
+from ai_server import app, wait_pipeline, PredictRequest, BookingGuideRequest, predict_wait_time, health, crowd_forecast, booking_guide
 
 def test_model_loaded():
     print("TEST 1: Verifying Model Pipeline Loaded...")
@@ -111,6 +111,30 @@ def test_crowd_forecast_endpoint():
         print("  Sample forecast:", forecasts[0])
     print("  [PASS] Crowd forecast endpoint passed.")
 
+def test_booking_guide_nlp():
+    print("\nTEST 8: POST /api/ai/booking-guide (Scikit-learn NLP Intent + Senior + Dynamic Dept)...")
+    sample_depts = [
+        {"id": 1, "name": "General Enquiry", "code": "GEN", "avg_service_time": 6, "counter": 1},
+        {"id": 2, "name": "Account Services", "code": "ACC", "avg_service_time": 10, "counter": 2},
+        {"id": 3, "name": "Document Verification", "code": "DOC", "avg_service_time": 8, "counter": 3},
+        {"id": 4, "name": "Cardiology Clinic", "code": "CARD", "avg_service_time": 15, "counter": 4},
+    ]
+
+    r_acc = booking_guide(BookingGuideRequest(query="I want to pay my tuition fee challan", departments=sample_depts))
+    assert r_acc["matched"] is True and r_acc["departmentCode"] == "ACC", f"Unexpected ACC result: {r_acc}"
+
+    r_doc = booking_guide(BookingGuideRequest(query="need attestation for my degree certificate and senior citizen pass", departments=sample_depts))
+    assert r_doc["matched"] is True and r_doc["departmentCode"] == "DOC", f"Unexpected DOC result: {r_doc}"
+    assert r_doc["suggestSenior"] is True, f"Expected senior detection: {r_doc}"
+
+    r_fast = booking_guide(BookingGuideRequest(query="which counter has the shortest wait time right now", departments=sample_depts))
+    assert r_fast["matched"] is True and r_fast["departmentId"] is not None, f"Unexpected FASTEST result: {r_fast}"
+
+    r_dyn = booking_guide(BookingGuideRequest(query="I have an appointment at cardiology clinic", departments=sample_depts))
+    assert r_dyn["matched"] is True and r_dyn["departmentCode"] == "CARD", f"Unexpected dynamic dept result: {r_dyn}"
+
+    print("  [PASS] Scikit-learn NLP booking guide passed all assertions.")
+
 if __name__ == "__main__":
     print("=" * 60)
     print("QUELORAX AI SERVICE INTEGRATION TEST SUITE")
@@ -122,6 +146,7 @@ if __name__ == "__main__":
     test_unseen_location_and_overrides()
     test_edge_cases_and_invalid_inputs()
     test_crowd_forecast_endpoint()
+    test_booking_guide_nlp()
     print("\n" + "=" * 60)
     print("ALL 7 INTEGRATION TESTS PASSED SUCCESSFULLY!")
     print("=" * 60)
