@@ -42,7 +42,14 @@ async function request(method, path, { body, params } = {}) {
 
   // 204 No Content (e.g. mark-all-read) has no body to parse
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { message: text };
+    }
+  }
 
   if (!res.ok) {
     const message = (data && data.message) || `Request failed (${res.status})`;
