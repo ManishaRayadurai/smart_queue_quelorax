@@ -1,5 +1,5 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import PublicLayout from "../layouts/PublicLayout.jsx";
 import PasswordInput from "../components/PasswordInput.jsx";
@@ -14,6 +14,7 @@ export default function ResetPassword() {
   const [resendBusy, setResendBusy] = useState(false);
   const RESEND_COOLDOWN_SECONDS = 30;
   const [resendCooldown, setResendCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const resendLockRef = useRef(false);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -33,7 +34,8 @@ export default function ResetPassword() {
   };
 
   const handleResend = async () => {
-    if (resendCooldown > 0 || resendBusy || !form.email) return;
+    if (resendCooldown > 0 || resendBusy || !form.email || resendLockRef.current) return;
+    resendLockRef.current = true;
     setErr("");
     setResendBusy(true);
     try {
@@ -44,6 +46,7 @@ export default function ResetPassword() {
     } catch (e) {
       setErr(e.message);
     } finally {
+      resendLockRef.current = false;
       setResendBusy(false);
     }
   };

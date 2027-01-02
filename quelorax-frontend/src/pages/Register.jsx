@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, User, Mail, Phone, Lock, KeyRound } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import PublicLayout from "../layouts/PublicLayout.jsx";
@@ -36,6 +36,7 @@ export default function Register() {
   // resend, so people can't hammer the resend button.
   const RESEND_COOLDOWN_SECONDS = 30;
   const [resendCooldown, setResendCooldown] = useState(0);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -60,6 +61,8 @@ export default function Register() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current || busy) return;
+    submittingRef.current = true;
     setErr("");
     setBusy(true);
     try {
@@ -75,12 +78,14 @@ export default function Register() {
     } catch (e) {
       setErr(e.message);
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
 
   const handleResend = async () => {
-    if (resendCooldown > 0 || resendBusy) return;
+    if (resendCooldown > 0 || resendBusy || submittingRef.current) return;
+    submittingRef.current = true;
     setErr("");
     setResendBusy(true);
     try {
@@ -91,6 +96,7 @@ export default function Register() {
     } catch (e) {
       setErr(e.message);
     } finally {
+      submittingRef.current = false;
       setResendBusy(false);
     }
   };

@@ -94,6 +94,9 @@ public class NotificationService {
                             && role != null && role.equalsIgnoreCase(n.getRole())) return true;
                     return false;
                 })
+                .sorted(java.util.Comparator.comparing(
+                        Notification::getCreatedAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
                 .toList();
     }
 

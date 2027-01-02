@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import PublicLayout from "../layouts/PublicLayout.jsx";
@@ -18,6 +18,7 @@ export default function Login() {
   const [resendBusy, setResendBusy] = useState(false);
   const RESEND_COOLDOWN_SECONDS = 30;
   const [resendCooldown, setResendCooldown] = useState(0);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     setForm({ email: "", password: "", code: "" });
@@ -44,6 +45,8 @@ export default function Login() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current || busy) return;
+    submittingRef.current = true;
     setErr("");
     setBusy(true);
     try {
@@ -54,7 +57,6 @@ export default function Login() {
         setOtpSent(true);
         setOtpNotice("We've sent a login code to your email and phone.");
         setResendCooldown(RESEND_COOLDOWN_SECONDS);
-        setBusy(false);
         return;
       } else {
         await loginWithOtp(form.email, form.code);
@@ -63,12 +65,14 @@ export default function Login() {
     } catch (e) {
       setErr(e.message);
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
 
   const handleResend = async () => {
-    if (resendCooldown > 0 || resendBusy) return;
+    if (resendCooldown > 0 || resendBusy || submittingRef.current) return;
+    submittingRef.current = true;
     setErr("");
     setResendBusy(true);
     try {
@@ -79,6 +83,7 @@ export default function Login() {
     } catch (e) {
       setErr(e.message);
     } finally {
+      submittingRef.current = false;
       setResendBusy(false);
     }
   };

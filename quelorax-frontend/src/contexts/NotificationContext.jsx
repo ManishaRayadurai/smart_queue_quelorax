@@ -24,7 +24,10 @@ export function NotificationProvider({ children }) {
       .getForUser(user.id, user.role, user.departmentId)
       .then((data) => {
         if (!cancelled) {
-          setItems(data.filter((n) => !deletedIds.current.has(n.id)));
+          const sorted = [...data]
+            .filter((n) => !deletedIds.current.has(n.id))
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || (b.id || 0) - (a.id || 0));
+          setItems(sorted);
         }
       })
       .catch(() => {});

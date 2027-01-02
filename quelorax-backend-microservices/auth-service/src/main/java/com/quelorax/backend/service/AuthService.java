@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class AuthService {
@@ -28,7 +29,9 @@ public class AuthService {
 
     private static final long OTP_EXPIRY_MS = 5 * 60 * 1000;       // 5 minutes for login/register OTP
     private static final long RESET_EXPIRY_MS = 15 * 60 * 1000;    // 15 minutes for password reset OTP
+    private static final long OTP_COOLDOWN_MS = 30 * 1000;         // 30 seconds minimum between OTP sends
     private static final SecureRandom RANDOM = new SecureRandom();
+    private final ConcurrentHashMap<String, Long> otpCooldowns = new ConcurrentHashMap<>();
 
     public AuthService(UserRepository userRepository, OtpCodeRepository otpCodeRepository,
                         PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
@@ -72,9 +75,7 @@ public class AuthService {
 
         String otp = generateOtp();
         saveOtp(req.getEmail(), otp, OtpCode.Purpose.REGISTER, OTP_EXPIRY_MS);
-        // Real delivery only — the code is never returned in the API response.
-        // If neither channel can deliver it, this throws and the transaction rolls back.
-        otpDeliveryService.deliver(req.getEmail(), req.getPhone(), otp, "account verification");
+        deliverWithCooldown(req.getEmail(), req.getPhone(), otp, OtpCode.Purpose.REGISTER, "account verification");
     }
 
     // Re-sends a fresh registration OTP for a signup that's already been
@@ -93,7 +94,7 @@ public class AuthService {
         }
         String otp = generateOtp();
         saveOtp(user.getEmail(), otp, OtpCode.Purpose.REGISTER, OTP_EXPIRY_MS);
-        otpDeliveryService.deliver(user.getEmail(), user.getPhone(), otp, "account verification");
+        deliverWithCooldown(user.getEmail(), user.getPhone(), otp, OtpCode.Purpose.REGISTER, "account verification");
     }
 
     @Transactional
@@ -127,7 +128,7 @@ public class AuthService {
         User user = findByEmailOrThrow(req.getEmail());
         String otp = generateOtp();
         saveOtp(user.getEmail(), otp, OtpCode.Purpose.LOGIN, OTP_EXPIRY_MS);
-        otpDeliveryService.deliver(user.getEmail(), user.getPhone(), otp, "login");
+        deliverWithCooldown(user.getEmail(), user.getPhone(), otp, OtpCode.Purpose.LOGIN, "login");
     }
 
     @Transactional
@@ -183,7 +184,7 @@ public class AuthService {
         User user = findByEmailOrThrow(req.getEmail());
         String otp = generateOtp();
         saveOtp(user.getEmail(), otp, OtpCode.Purpose.RESET, RESET_EXPIRY_MS);
-        otpDeliveryService.deliver(user.getEmail(), user.getPhone(), otp, "password reset");
+        deliverWithCooldown(user.getEmail(), user.getPhone(), otp, OtpCode.Purpose.RESET, "password reset");
     }
 
     @Transactional
@@ -196,6 +197,31 @@ public class AuthService {
         user.setVerified(true);
         recordLogin(user);
         return buildAuthResponse(user);
+    }
+
+    private void deliverWithCooldown(String email, String phone, String otp, OtpCode.Purpose purpose, String purposeLabel) {
+        String key = email.trim().toLowerCase() + ":" + purpose.name();
+        long now = System.currentTimeMillis();
+        final boolean[] blocked = {false};
+        otpCooldowns.compute(key, (k, lastSent) -> {
+            if (lastSent != null && (now - lastSent) < OTP_COOLDOWN_MS) {
+                blocked[0] = true;
+                return lastSent;
+            }
+            return now;
+        });
+        if (blocked[0]) {
+            throw new ApiException(
+                    "Please wait 30 seconds before requesting another verification code.",
+                    HttpStatus.TOO_MANY_REQUESTS
+            );
+        }
+        try {
+            otpDeliveryService.deliver(email, phone, otp, purposeLabel);
+        } catch (RuntimeException e) {
+            otpCooldowns.remove(key, now);
+            throw e;
+        }
     }
 
     // --- helpers ---
